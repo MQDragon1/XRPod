@@ -25,7 +25,8 @@ Settings (environment variables):
   FAN_HARDWARE      set to "mqtt" to talk to the ESP32 fan node
   MQTT_HOST         MQTT broker (default 127.0.0.1, Mosquitto on this Pi)
   MQTT_PORT         broker port (default 1883)
-  MQTT_USER, MQTT_PASSWORD   broker login, if it needs one  LOG_LEVEL         e.g. DEBUG
+  MQTT_USER, MQTT_PASSWORD   broker login, if it needs one
+  LOG_LEVEL         e.g. DEBUG
 
 Uses only the Python standard library (plus RPi.GPIO, which Raspberry Pi OS
 ships with, once you drive real pins).
@@ -60,7 +61,7 @@ log = logging.getLogger("xrpod")
 
 
 class UnavailableModel:
-    """Stands in for the ML model when it can't load (e.g. pandas/joblib/
+    """Stands in for the ML model when it can't load (e.g. joblib or
     scikit-learn not installed), so the rest of the pod keeps running."""
 
     def predict(self, reading):
@@ -69,7 +70,7 @@ class UnavailableModel:
 
 def load_ml_model():
     try:
-        from ml_inference import PhysicalEnvironmentModel  # needs pandas, joblib, scikit-learn
+        from ml_inference import PhysicalEnvironmentModel  # needs joblib, scikit-learn
         return PhysicalEnvironmentModel()
     except Exception:
         log.exception("ML model unavailable; AI status will show UNKNOWN")

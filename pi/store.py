@@ -105,7 +105,7 @@ def _validate_value(field, value):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
         raise ValidationError(f"{field} must be a number")
     if kind == "int":
-        if value != int(value):
+        if value in (float("inf"), float("-inf")) or value != int(value):
             raise ValidationError(f"{field} must be a whole number")
         value = int(value)
     if not lo <= value <= hi:
