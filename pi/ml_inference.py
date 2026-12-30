@@ -3,7 +3,7 @@ from pathlib import Path
 import math
 
 import joblib
-import pandas as pd
+import numpy as np
 
 
 class PhysicalEnvironmentModel:
@@ -27,6 +27,14 @@ class PhysicalEnvironmentModel:
 
         # Only load model files from trusted sources
         self.model = joblib.load(model_path)
+
+        # It was trained on a pandas table with columns temperature and
+        # humidity. predict() passes a plain array in the same order, so
+        # pandas isn't needed on the Pi; without the names scikit-learn
+        # doesn't warn about them on every reading.
+        if list(self.model.feature_names_in_) != ["temperature", "humidity"]:
+            raise ValueError("AI model expects different inputs")
+        del self.model.feature_names_in_
 
     def predict(self, reading):
         """
@@ -74,10 +82,7 @@ class PhysicalEnvironmentModel:
             }
 
         # Match the original training features
-        features = pd.DataFrame([{
-            "temperature": temp_c,
-            "humidity": humidity
-        }])
+        features = np.array([[temp_c, humidity]])
 
         # Generate class probabilities
         probabilities = self.model.predict_proba(features)[0]

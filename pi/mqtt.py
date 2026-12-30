@@ -209,15 +209,19 @@ class MqttClient:
         while not self._stop.is_set():
             try:
                 self._session()
-                backoff = 1
             except (OSError, ProtocolError) as exc:
                 if not self._stop.is_set():
-                    log.warning("mqtt: %s:%s %s; retrying in %ss", self.host, self.port, exc, backoff)
+                    log.warning("mqtt: %s:%s %s; retrying in %ss", self.host, self.port, exc,
+                                1 if self.connected else backoff)
             finally:
                 was_connected = self.connected
                 self._drop()
                 if was_connected:
                     log.warning("mqtt: disconnected from broker")
+                    # That connection worked, so start the waits over. Carrying
+                    # on from an old outage would wait up to 30 s, longer than
+                    # the nodes' 15 s fail-safe, for a one-second blip.
+                    backoff = 1
             self._stop.wait(backoff)
             backoff = min(backoff * 2, 30)
 

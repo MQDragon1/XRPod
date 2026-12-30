@@ -345,6 +345,37 @@ class MqttTests(unittest.TestCase):
         self.assertEqual((topic, json.loads(payload)), (scent.TOPIC_CMD, scent.OFF))
 
 
+    def test_reconnects_quickly_after_a_working_connection(self):
+        """Every drop used to double the wait before the next try, even when
+        the connection in between worked, until each blip cost 30 s and the
+        nodes' 15 s fail-safe turned the fans and scent off."""
+        server = socket.socket()
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        server.settimeout(8)
+        connected_at = []
+
+        def broker():
+            for _ in range(4):
+                conn, _ = server.accept()
+                conn.recv(4096)
+                conn.sendall(bytes([0x20, 2, 0, 0]))  # CONNACK ok
+                connected_at.append(time.monotonic())
+                threading.Event().wait(0.2)
+                conn.close()
+
+        thread = threading.Thread(target=broker)
+        thread.start()
+        client = mqtt.MqttClient("127.0.0.1", server.getsockname()[1], client_id="test")
+        client.start()
+        thread.join(timeout=20)
+        client.close()
+        server.close()
+
+        gaps = [b - a for a, b in zip(connected_at, connected_at[1:])]
+        self.assertEqual(len(gaps), 3)
+        self.assertLess(max(gaps), 2, gaps)
+
     def test_pings_while_only_sending(self):
         """The Pi resends commands every few seconds, so it is always sending.
         If no node publishes, it hears nothing back unless it pings; without a
@@ -780,6 +811,8 @@ class WebTests(unittest.TestCase):
     def test_invalid_patch_is_400(self):
         self.assertEqual(self.patch(json.dumps({"fan_speed_pct": 500}))[0], 400)
         self.assertEqual(self.patch("not json")[0], 400)
+        for value in ("Infinity", "-Infinity", "1e999", "NaN"):
+            self.assertEqual(self.patch('{"fan_speed_pct": %s}' % value)[0], 400, value)
 
     def test_blocks_other_websites(self):
         status, _ = self.patch(json.dumps({"fan_speed_pct": 10}), Origin="http://evil.example")
